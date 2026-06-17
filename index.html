@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🍀 로또 번호 생성기</title>
+  <!-- 외부 라이브러리 없음 — 완전 독립 실행 파일 (file:// 호환) -->
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', -apple-system, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      color: #fff;
+      padding: 0 0 48px;
+    }
+
+    .header { text-align: center; padding: 36px 20px 16px; }
+    .header h1 { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.5px; }
+    .header p  { font-size: 0.8rem; color: rgba(255,255,255,0.45); margin-top: 6px; }
+
+    .wrap { max-width: 420px; margin: 0 auto; padding: 0 16px; }
+
+    .card {
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 22px;
+      padding: 22px 20px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 0.68rem; font-weight: 700;
+      letter-spacing: 0.09em; text-transform: uppercase;
+      color: rgba(255,255,255,0.4); margin-bottom: 14px;
+    }
+
+    /* ── 수량 칩 ── */
+    .chip-row { display: flex; gap: 7px; flex-wrap: wrap; }
+    .chip {
+      padding: 7px 15px; border-radius: 99px;
+      border: 1.5px solid rgba(255,255,255,0.18);
+      background: transparent; color: rgba(255,255,255,0.5);
+      font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      transition: all 0.14s;
+    }
+    .chip:hover { border-color: #f6c90e; color: #f6c90e; }
+    .chip.active {
+      background: linear-gradient(90deg,#f6c90e,#f39c12);
+      border-color: transparent; color: #1a1a2e; font-weight: 700;
+      box-shadow: 0 2px 12px rgba(246,201,14,0.35);
+    }
+
+    /* ── 모드 ── */
+    .mode-card {
+      border: 1.5px solid rgba(255,255,255,0.13);
+      border-radius: 14px; padding: 13px 15px;
+      cursor: pointer; transition: all 0.14s; margin-bottom: 8px;
+    }
+    .mode-card.active { border-color: #f6c90e; background: rgba(246,201,14,0.07); }
+    .mode-row { display: flex; align-items: center; gap: 9px; margin-bottom: 4px; }
+    .mode-dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.25); flex-shrink: 0; transition: all 0.14s;
+    }
+    .mode-card.active .mode-dot { background: #f6c90e; border-color: #f6c90e; }
+    .mode-name { font-size: 0.86rem; font-weight: 700; }
+    .mode-desc { font-size: 0.7rem; color: rgba(255,255,255,0.45); line-height: 1.5; padding-left: 20px; }
+    .mode-note { font-size: 0.63rem; color: rgba(246,201,14,0.65); margin-top: 4px; padding-left: 20px; }
+
+    /* ── 버튼 ── */
+    .btn-gen {
+      width: 100%; padding: 15px; font-size: 1rem; font-weight: 800;
+      background: linear-gradient(90deg,#f6c90e,#f39c12);
+      color: #1a1a2e; border: none; border-radius: 14px; cursor: pointer;
+      box-shadow: 0 4px 20px rgba(246,201,14,0.3);
+      transition: transform 0.1s, box-shadow 0.1s, opacity 0.1s;
+    }
+    .btn-gen:active   { transform: scale(0.97); box-shadow: none; }
+    .btn-gen:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* ── 티켓 ── */
+    .tickets-wrap { max-height: 52vh; overflow-y: auto; margin-top: 4px; }
+    .ticket {
+      display: flex; align-items: center; gap: 7px;
+      padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .ticket:last-child { border-bottom: none; }
+    .t-num {
+      width: 22px; font-size: 0.66rem; color: rgba(255,255,255,0.3);
+      text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums;
+    }
+    .t-balls { display: flex; gap: 5px; }
+    .ball {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; font-weight: 800; flex-shrink: 0;
+      animation: pop .25s ease both;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+    @keyframes pop {
+      from { transform: scale(0.3); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+    .b1 { background: linear-gradient(135deg,#fceabb,#f8b500); color:#1a1a2e; }
+    .b2 { background: linear-gradient(135deg,#4facfe,#00f2fe); color:#fff; }
+    .b3 { background: linear-gradient(135deg,#f953c6,#b91d73); color:#fff; }
+    .b4 { background: linear-gradient(135deg,#c9d6ff,#e2e2e2); color:#333; }
+    .b5 { background: linear-gradient(135deg,#a8edea,#fed6e3); color:#444; }
+    .t-meta {
+      margin-left: auto; font-size: 0.62rem;
+      color: rgba(255,255,255,0.3); white-space: nowrap; flex-shrink: 0;
+    }
+    .empty { text-align: center; font-size: 0.8rem; color: rgba(255,255,255,0.28); padding: 28px 0; }
+
+    /* ── 통계 ── */
+    .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat-box {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px; padding: 13px 14px; text-align: center;
+    }
+    .stat-box .sl { font-size: 0.62rem; color: rgba(255,255,255,0.38); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 4px; }
+    .stat-box .sv { font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .hc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .hc-box {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px; padding: 14px;
+    }
+    .hc-title { font-size: 0.72rem; font-weight: 700; margin-bottom: 10px; }
+    .hc-title.hot  { color: #ff7675; }
+    .hc-title.cold { color: #74b9ff; }
+    .hc-balls { display: flex; gap: 5px; flex-wrap: wrap; }
+    .hball {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.68rem; font-weight: 800;
+    }
+    .hball.hot  { background: rgba(255,118,117,0.15); color:#ff7675; border:1.5px solid rgba(255,118,117,0.45); }
+    .hball.cold { background: rgba(116,185,255,0.12); color:#74b9ff; border:1.5px solid rgba(116,185,255,0.4); }
+
+    .freq-scroll { overflow-x: auto; }
+    .chart-note { font-size: 0.64rem; color: rgba(255,255,255,0.3); margin-top: 8px; line-height: 1.6; }
+
+    /* ── SVG 구조 차트 ── */
+    .struct-wrap { overflow-x: auto; }
+
+    .disc {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 14px; padding: 14px 16px;
+      font-size: 0.67rem; color: rgba(255,255,255,0.35); line-height: 1.7; text-align: center;
+    }
+    .disc strong { color: rgba(246,201,14,0.7); }
+
+    .divider { height: 1px; background: rgba(255,255,255,0.07); margin: 16px 0; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🍀 로또 번호 생성기</h1>
+  <p>무작위 추출 · 빈도 분석 · 쌍 분산 최적화</p>
+</div>
+
+<div class="wrap">
+
+  <!-- 생성 카드 -->
+  <div class="card">
+    <div class="card-title">생성 수량</div>
+    <div class="chip-row">
+      <button class="chip" onclick="setCount(1,this)">1게임</button>
+      <button class="chip active" onclick="setCount(5,this)">5게임</button>
+      <button class="chip" onclick="setCount(10,this)">10게임</button>
+      <button class="chip" onclick="setCount(20,this)">20게임</button>
+      <button class="chip" onclick="setCount(50,this)">50게임</button>
+      <button class="chip" onclick="setCount(100,this)">100게임</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="card-title">추출 방식</div>
+    <div class="mode-card active" id="mode-pure" onclick="setMode('pure')">
+      <div class="mode-row"><div class="mode-dot"></div><div class="mode-name">순수 무작위</div></div>
+      <div class="mode-desc">crypto.getRandomValues() 기반 비편향 난수. 모든 조합이 동등한 확률.</div>
+    </div>
+    <div class="mode-card" id="mode-spread" onclick="setMode('spread')">
+      <div class="mode-row"><div class="mode-dot"></div><div class="mode-name">쌍 분산 모드</div></div>
+      <div class="mode-desc">다수 티켓 간 번호 쌍 중복을 균등 분산. 하위 등수 적중 분산 구조 개선.</div>
+      <div class="mode-note">1등 당첨 확률에는 영향 없음 · Liu, Liu &amp; Teo (SSRN 2024)</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <button class="btn-gen" id="btn-gen" onclick="generate()">✨ 번호 추출하기</button>
+    <div class="tickets-wrap">
+      <div id="tickets"><div class="empty">위 버튼을 눌러 번호를 생성하세요</div></div>
+    </div>
+  </div>
+
+  <!-- 통계 카드 -->
+  <div class="card">
+    <div class="card-title">출현 빈도 분석 — 샘플 50회차</div>
+
+    <div class="stat-row">
+      <div class="stat-box"><div class="sl">분석 회차</div><div class="sv">50</div></div>
+      <div class="stat-box"><div class="sl">총 추출 수</div><div class="sv">300</div></div>
+      <div class="stat-box"><div class="sl">기대 빈도</div><div class="sv" id="exp-freq">—</div></div>
+      <div class="stat-box"><div class="sl">표준편차</div><div class="sv" id="freq-std">—</div></div>
+    </div>
+
+    <div class="hc-row">
+      <div class="hc-box">
+        <div class="hc-title hot">🔥 빈출 Top 6</div>
+        <div class="hc-balls" id="hot-balls"></div>
+      </div>
+      <div class="hc-box">
+        <div class="hc-title cold">🧊 희출 Bot 6</div>
+        <div class="hc-balls" id="cold-balls"></div>
+      </div>
+    </div>
+
+    <div class="card-title" style="margin-bottom:4px;">번호별 출현 횟수 (1~45)</div>
+    <div class="freq-scroll" id="freq-chart"></div>
+    <div class="chart-note">점선 = 기대값 · 빨강 = 평균+2↑ · 파랑 = 평균-2↓ · 편차는 정상 통계 범위</div>
+  </div>
+
+  <!-- 구조 통계 카드 -->
+  <div class="card">
+    <div class="card-title">홀짝 / 저고 분포 (50회차)</div>
+    <div class="struct-wrap" id="struct-chart"></div>
+    <div class="chart-note" style="margin-top:10px;">각 회차 6개 번호 중 홀수 개수(빨강) 및 저번호 1–22 개수(파랑) 빈도.</div>
+  </div>
+
+  <!-- 고지 문구 -->
+  <div class="disc">
+    ⚠ <strong>이 도구는 당첨 확률을 높이지 않습니다.</strong><br/>
+    1등 당첨 확률은 번호 선택 방식과 무관하게 <strong>1/8,145,060</strong>으로 고정됩니다.<br/>
+    과거 출현 빈도는 다음 회차를 예측하지 않습니다.<br/><br/>
+    도박사의 오류(Gambler's Fallacy): 이전 결과는 다음 추첨에 영향을 주지 않습니다.<br/>
+    쌍 분산 참고 — Liu, Liu &amp; Teo, <em>"From Coverage to Pairwise-Overlap"</em> (SSRN, 2024)
+  </div>
+
+</div>
+
+<script>
+// ── 샘플 데이터 50회차 ──
+const HISTORY = [
+  [2,14,21,29,36,44],[5,12,18,23,31,40],[1,8,16,27,35,43],
+  [3,11,19,25,33,41],[7,13,22,28,37,45],[4,10,17,26,34,42],
+  [6,15,20,30,38,44],[2,9,18,24,32,40],[8,14,23,29,36,43],
+  [1,11,19,27,35,41],[5,13,21,28,37,44],[3,10,16,25,33,42],
+  [7,12,20,26,34,40],[4,15,22,30,38,45],[6,9,17,24,31,43],
+  [2,13,21,29,36,42],[8,11,18,23,35,44],[1,14,20,27,33,41],
+  [5,10,19,25,37,43],[3,12,22,28,34,40],[7,9,16,26,32,45],
+  [4,11,21,30,38,42],[6,13,17,24,36,44],[2,15,20,29,33,41],
+  [8,10,18,27,35,43],[1,12,22,25,37,40],[5,14,19,28,34,45],
+  [3,9,21,26,32,42],[7,11,16,30,38,44],[4,13,20,24,36,41],
+  [6,10,17,29,35,43],[2,12,22,27,33,40],[8,15,19,25,37,45],
+  [1,9,21,28,34,42],[5,11,16,26,38,44],[3,14,20,30,32,41],
+  [7,10,17,24,36,43],[4,12,22,29,33,40],[6,15,19,27,35,45],
+  [2,9,16,25,37,42],[8,13,21,28,34,44],[1,10,18,26,38,41],
+  [5,12,17,30,32,43],[3,14,20,24,36,40],[7,11,22,29,33,45],
+  [4,9,19,27,35,42],[6,13,16,25,37,44],[2,10,21,28,34,41],
+  [8,12,18,26,38,43],[1,15,20,30,33,40]
+];
+
+// ── RNG — crypto 우선, file:// 환경 폴백 ──
+var _useCrypto = !!(window.crypto && window.crypto.getRandomValues);
+function cryptoRandInt(max) {
+  if (_useCrypto) {
+    try {
+      const lim = Math.floor(0x100000000 / max) * max;
+      let v;
+      do { const b = new Uint32Array(1); crypto.getRandomValues(b); v = b[0]; } while (v >= lim);
+      return v % max;
+    } catch(e) { _useCrypto = false; }
+  }
+  return Math.floor(Math.random() * max);
+}
+function drawTicket(pool) {
+  const arr = [...pool];
+  for (let i = 0; i < 6; i++) {
+    const j = i + cryptoRandInt(arr.length - i);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr.slice(0, 6).sort((a, b) => a - b);
+}
+
+// ── 쌍 분산 모드 ──
+function overlap(t1, t2) {
+  let c = 0; const s = new Set(t1);
+  for (const n of t2) if (s.has(n)) c++;
+  return c;
+}
+function generateSpread(count) {
+  const POOL = Array.from({length:45}, (_, i) => i + 1);
+  const cands = Array.from({length: Math.min(count * 15, 1500)}, () => drawTicket(POOL));
+  const sel = [cands[cryptoRandInt(cands.length)]];
+  const rem = cands.filter((_, i) => i !== 0);
+  while (sel.length < count && rem.length > 0) {
+    const sz = Math.min(400, rem.length);
+    let best = Infinity, bi = 0;
+    for (let i = 0; i < sz; i++) {
+      let ov = 0;
+      for (const s of sel) ov += overlap(rem[i], s);
+      if (ov < best) { best = ov; bi = i; }
+    }
+    sel.push(rem[bi]); rem.splice(bi, 1);
+  }
+  while (sel.length < count) sel.push(drawTicket(POOL));
+  return sel;
+}
+
+// ── 상태 ──
+let selectedCount = 5, selectedMode = 'pure';
+
+function setCount(n, el) {
+  selectedCount = n;
+  document.querySelectorAll('.chip').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+}
+function setMode(m) {
+  selectedMode = m;
+  document.getElementById('mode-pure').classList.toggle('active', m === 'pure');
+  document.getElementById('mode-spread').classList.toggle('active', m === 'spread');
+}
+
+function bc(n) {
+  if (n <= 9)  return 'b1';
+  if (n <= 19) return 'b2';
+  if (n <= 29) return 'b3';
+  if (n <= 39) return 'b4';
+  return 'b5';
+}
+
+// ── 번호 생성 ──
+function generate() {
+  const btn = document.getElementById('btn-gen');
+  btn.disabled = true; btn.textContent = '생성 중…';
+  setTimeout(() => {
+    const POOL = Array.from({length:45}, (_, i) => i + 1);
+    const tickets = selectedMode === 'spread' && selectedCount > 1
+      ? generateSpread(selectedCount)
+      : Array.from({length: selectedCount}, () => drawTicket(POOL));
+
+    const c = document.getElementById('tickets');
+    c.innerHTML = '';
+    tickets.forEach((nums, i) => {
+      const odd = nums.filter(n => n % 2 !== 0).length;
+      const low = nums.filter(n => n <= 22).length;
+      const d = document.createElement('div');
+      d.className = 'ticket';
+      d.innerHTML = `
+        <span class="t-num">${i + 1}</span>
+        <div class="t-balls">
+          ${nums.map((n, idx) => `<div class="ball ${bc(n)}" style="animation-delay:${idx * .055}s">${n}</div>`).join('')}
+        </div>
+        <span class="t-meta">홀${odd}/짝${6-odd} · 저${low}/고${6-low}</span>
+      `;
+      c.appendChild(d);
+    });
+    btn.disabled = false; btn.textContent = '✨ 번호 추출하기';
+  }, 10);
+}
+
+// ── 통계 계산 ──
+function computeFreq() {
+  const f = new Array(46).fill(0);
+  for (const r of HISTORY) for (const n of r) f[n]++;
+  return f;
+}
+function stdDev(f) {
+  const v = f.slice(1), m = v.reduce((a, b) => a + b, 0) / v.length;
+  return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length).toFixed(2);
+}
+
+// ── 빈도 차트 (SVG) ──
+function renderFreq(freq) {
+  const max = Math.max(...freq.slice(1)), exp = HISTORY.length * 6 / 45;
+  const W = 13, G = 2, H = 76, TW = (W + G) * 45 - G;
+  let svg = `<svg viewBox="0 0 ${TW} ${H+22}" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:${TW}px;display:block">`;
+  const ey = (H - (exp / max) * H).toFixed(1);
+  svg += `<line x1="0" y1="${ey}" x2="${TW}" y2="${ey}" stroke="rgba(255,255,255,0.28)" stroke-width="1" stroke-dasharray="4,3"/>`;
+  for (let i = 1; i <= 45; i++) {
+    const x = (i - 1) * (W + G), h = (freq[i] / max) * H, y = (H - h).toFixed(1);
+    const col = freq[i] >= exp + 2 ? '#ff7675' : freq[i] <= exp - 2 ? '#74b9ff' : 'rgba(255,255,255,0.55)';
+    svg += `<rect x="${x}" y="${y}" width="${W}" height="${h.toFixed(1)}" fill="${col}" rx="2"/>`;
+    svg += `<text x="${(x+W/2).toFixed(1)}" y="${H+15}" text-anchor="middle" font-size="7.5" fill="rgba(255,255,255,0.3)">${i}</text>`;
+    svg += `<text x="${(x+W/2).toFixed(1)}" y="${(H-h-2).toFixed(1)}" text-anchor="middle" font-size="7.5" fill="rgba(255,255,255,0.65)">${freq[i]}</text>`;
+  }
+  svg += '</svg>';
+  document.getElementById('freq-chart').innerHTML = svg;
+}
+
+function renderHC(freq) {
+  const nums = Array.from({length:45}, (_, i) => ({n: i+1, f: freq[i+1]})).sort((a,b) => b.f - a.f);
+  document.getElementById('hot-balls').innerHTML  = nums.slice(0, 6).map(x => `<div class="hball hot" title="${x.f}회">${x.n}</div>`).join('');
+  document.getElementById('cold-balls').innerHTML = nums.slice(-6).reverse().map(x => `<div class="hball cold" title="${x.f}회">${x.n}</div>`).join('');
+}
+
+// ── 구조 통계 차트 (SVG — Chart.js 불필요) ──
+function renderStruct() {
+  const tally = arr => { const t = new Array(7).fill(0); arr.forEach(v => t[v]++); return t; };
+  const oddT = tally(HISTORY.map(r => r.filter(n => n % 2 !== 0).length));
+  const lowT  = tally(HISTORY.map(r => r.filter(n => n <= 22).length));
+  const labels = ['0개','1개','2개','3개','4개','5개','6개'];
+
+  const BW = 18, GAP = 6, GRP = BW * 2 + GAP + 16, H = 120, PL = 28, PT = 10;
+  const TW = PL + GRP * 7 + 8;
+  const maxV = Math.max(...oddT, ...lowT, 1);
+
+  let svg = `<svg viewBox="0 0 ${TW} ${H+52}" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:${TW}px;display:block">`;
+
+  // Y축 가이드라인
+  for (let v = 0; v <= maxV; v += Math.ceil(maxV / 4)) {
+    const y = (PT + H - (v / maxV) * H).toFixed(1);
+    svg += `<line x1="${PL}" y1="${y}" x2="${TW-4}" y2="${y}" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>`;
+    svg += `<text x="${PL-4}" y="${y}" text-anchor="end" dominant-baseline="middle" font-size="8" fill="rgba(255,255,255,0.3)">${v}</text>`;
+  }
+
+  // 막대
+  labels.forEach((lbl, i) => {
+    const gx = PL + i * GRP;
+    const oh = (oddT[i] / maxV) * H, lh = (lowT[i] / maxV) * H;
+    const oy = (PT + H - oh).toFixed(1), ly = (PT + H - lh).toFixed(1);
+
+    svg += `<rect x="${gx}" y="${oy}" width="${BW}" height="${oh.toFixed(1)}" fill="rgba(255,118,117,0.55)" stroke="#ff7675" stroke-width="1" rx="2"/>`;
+    if (oddT[i] > 0) svg += `<text x="${(gx+BW/2).toFixed(1)}" y="${(parseFloat(oy)-3).toFixed(1)}" text-anchor="middle" font-size="8" fill="#ff7675">${oddT[i]}</text>`;
+
+    svg += `<rect x="${gx+BW+GAP}" y="${ly}" width="${BW}" height="${lh.toFixed(1)}" fill="rgba(116,185,255,0.45)" stroke="#74b9ff" stroke-width="1" rx="2"/>`;
+    if (lowT[i] > 0) svg += `<text x="${(gx+BW+GAP+BW/2).toFixed(1)}" y="${(parseFloat(ly)-3).toFixed(1)}" text-anchor="middle" font-size="8" fill="#74b9ff">${lowT[i]}</text>`;
+
+    svg += `<text x="${(gx+BW+GAP/2).toFixed(1)}" y="${PT+H+14}" text-anchor="middle" font-size="9" fill="rgba(255,255,255,0.4)">${lbl}</text>`;
+  });
+
+  // 범례
+  svg += `<rect x="${PL}" y="${PT+H+28}" width="10" height="10" fill="rgba(255,118,117,0.55)" stroke="#ff7675" stroke-width="1" rx="2"/>`;
+  svg += `<text x="${PL+13}" y="${PT+H+37}" font-size="9" fill="rgba(255,255,255,0.45)">홀수 개수</text>`;
+  svg += `<rect x="${PL+80}" y="${PT+H+28}" width="10" height="10" fill="rgba(116,185,255,0.45)" stroke="#74b9ff" stroke-width="1" rx="2"/>`;
+  svg += `<text x="${PL+93}" y="${PT+H+37}" font-size="9" fill="rgba(255,255,255,0.45)">저번호(1–22) 개수</text>`;
+
+  svg += '</svg>';
+  document.getElementById('struct-chart').innerHTML = svg;
+}
+
+// ── 초기화 ──
+(function () {
+  const freq = computeFreq();
+  document.getElementById('exp-freq').textContent = (HISTORY.length * 6 / 45).toFixed(2);
+  document.getElementById('freq-std').textContent  = stdDev(freq);
+  renderFreq(freq);
+  renderHC(freq);
+  renderStruct();
+})();
+</script>
+</body>
+</html>
